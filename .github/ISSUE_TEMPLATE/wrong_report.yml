@@ -1,0 +1,39 @@
+name: Wrong or missing report
+description: bpy-compat complains about working code, or misses something that breaks
+labels: [accuracy]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - It reports a problem, but the code works
+        - It reports nothing, but the code breaks
+        - The versions in the message are wrong
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Smallest code that shows it
+      description: Please include the version check, if there is one.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What bpy-compat prints
+      render: text
+  - type: input
+    id: blender
+    attributes:
+      label: Blender version you tried the code in
+      placeholder: "4.5.3, or: not tried"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of bpy-compat --version
+      placeholder: bpy-compat 0.1.0, or the web page

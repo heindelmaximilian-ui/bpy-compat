@@ -1,0 +1,30 @@
+name: bpy-compat
+description: Check which Blender versions your add-on really works with, without running Blender
+branding:
+  icon: check-circle
+  color: orange
+inputs:
+  path:
+    description: Add-on folder or file
+    default: "."
+  min:
+    description: Oldest Blender version to support, such as 4.2 (default - from blender_manifest.toml or bl_info)
+    default: ""
+  max:
+    description: Newest Blender version to support (default - newest known)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.13"
+    - shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MIN: ${{ inputs.min }}
+        INPUT_MAX: ${{ inputs.max }}
+      run: |
+        python -m bpy_compat --format github --matrix \
+          ${INPUT_MIN:+--min "$INPUT_MIN"} ${INPUT_MAX:+--max "$INPUT_MAX"} -- "$INPUT_PATH"

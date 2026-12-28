@@ -1,0 +1,7 @@
+- id: bpy-compat
+  name: bpy-compat
+  description: Check the add-on against every Blender version it supports
+  entry: bpy-compat
+  language: python
+  pass_filenames: false
+  files: \.py$|blender_manifest\.toml$

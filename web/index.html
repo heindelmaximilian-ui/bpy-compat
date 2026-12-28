@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src allows downloads from two places only, so an add-on cannot be sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:;
+  script-src 'self' https://cdn.jsdelivr.net/pyodide/ 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net/pyodide/;
+  form-action 'none'; base-uri 'none'">
+<title>bpy-compat: which Blender versions does your add-on work with?</title>
+<meta name="description" content="Drop a Blender add-on to see in which versions from 2.83 to 5.3 its Python API calls break. Runs in your browser.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>bpy-compat</h1>
+  <p>Find out in which Blender versions your add-on breaks. It is checked in your browser: nothing is uploaded and
+    none of its code is run.</p>
+</header>
+<main>
+  <section aria-labelledby="check-title">
+    <h2 id="check-title">Check an add-on</h2>
+    <label id="drop" for="file">
+      <strong>Choose a ZIP or Python file</strong>
+      <span>or drop it here</span>
+      <input id="file" type="file" accept=".zip,.py">
+    </label>
+    <div class="row">
+      <label>Oldest version <select id="min"><option value="">as declared by the add-on</option></select></label>
+      <label><input id="unsure" type="checkbox"> Also show less certain findings</label>
+    </div>
+  </section>
+  <p id="status" role="status">Loading Python (about 10 MB, only the first time)…</p>
+  <section id="result" hidden aria-labelledby="result-title">
+    <h2 id="result-title" tabindex="-1"></h2>
+    <p id="origin"></p>
+    <ul id="matrix" aria-label="Result per Blender version"></ul>
+    <div id="issues"></div>
+  </section>
+  <section aria-labelledby="lookup-title">
+    <h2 id="lookup-title">Look up a name</h2>
+    <form id="lookup">
+      <label for="name">Function, attribute, node socket or icon</label>
+      <div class="row">
+        <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scene.node_tree">
+        <button disabled>Look up</button>
+      </div>
+    </form>
+    <ul id="found" aria-live="polite"></ul>
+  </section>
+</main>
+<footer>
+  <p>"No problems" is not a guarantee: only names that bpy-compat can resolve are checked. For pull requests and
+    commits there is a <a href="https://github.com/heindelmaximilian-ui/bpy-compat">command line tool and GitHub Action</a>. Wrong
+    result? <a href="https://github.com/heindelmaximilian-ui/bpy-compat/issues">Please report it.</a></p>
+</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js" integrity="sha384-0Tw0jFeRF+UzB1HbzjzDi5ZNMyMclQPHmYkEquv9V+lAj/rZBHxu1c35Uq28kDPo" crossorigin="anonymous"></script>
+<script src="app.js"></script>
+</body>
+</html>

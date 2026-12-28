@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.DS_Store
+stubs/
+dumps/
+web/*.whl
+.coverage
+.ruff_cache/
+.env
