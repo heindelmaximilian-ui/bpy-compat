@@ -68,7 +68,7 @@ function show(name, result) {
     : errors.length ? "could not be checked completely" : "no problems found"}`;
   $("origin").textContent = $("min").value ? "" : result.minimum_from
     ? `Checked from Blender ${checked[0]} on, the oldest version declared in ${result.minimum_from}.`
-    : `The add-on declares no oldest version, so it was checked from Blender ${checked[0]} on.`;
+    : `It declares no oldest version, so it was checked from Blender ${checked[0]} on.`;
   $("matrix").replaceChildren();
   for (const version of checked) {
     const count = issues.filter(issue => issue.missing_in.includes(version)).length;
@@ -112,6 +112,13 @@ function look() {
 }
 
 $("file").addEventListener("change", event => { chosen = event.target.files[0]; check(); });
+$("paste").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!$("code").value.trim()) return $("code").focus();
+  chosen = new File([$("code").value], "pasted_script.py");
+  $("file").value = "";
+  check();
+});
 $("min").addEventListener("change", check);
 $("unsure").addEventListener("change", check);
 $("lookup").addEventListener("submit", event => { event.preventDefault(); look(); });

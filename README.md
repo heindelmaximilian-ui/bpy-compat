@@ -24,6 +24,9 @@ Blender  result
 **[Try it in your browser](https://heindelmaximilian-ui.github.io/bpy-compat/)**: drop your add-on's ZIP on the page. Nothing is
 installed or uploaded, the check runs on your computer.
 
+Did an AI write the script? [Paste it there](https://heindelmaximilian-ui.github.io/bpy-compat/), or
+[connect bpy-compat to your AI assistant](#ai-assistants) so that it checks its own code.
+
 ## Usage
 
 Python 3.9 or newer, no dependencies:
@@ -40,10 +43,11 @@ when neither exists. When a folder holds several add-ons, each is checked agains
 | Option | Meaning |
 | --- | --- |
 | `--min 4.2`, `--max 5.0` | check this range instead |
-| `--unsure` | also report likely problems on objects whose type is unknown; finds more, but is wrong more often |
+| `--unsure` | also report likely problems: objects whose type is unknown, and names no Blender version ever had; finds more, but is wrong more often |
 | `--matrix` | also print a result per Blender version |
 | `--format json` / `github` | machine-readable output / annotations in pull requests |
 | `--lookup NAME` | show in which versions a name exists, instead of checking files |
+| `--mcp` | run as an MCP server, see [AI assistants](#ai-assistants) |
 | `--exit-zero` | do not fail when problems are found |
 
 Exit codes: `0` no problems, `1` problems found, `2` something could not be checked.
@@ -57,6 +61,27 @@ Scene.node_tree: 2.83-4.5; since 5.0 use Scene.compositing_node_group
 $ bpy-compat --lookup Specular
 ShaderNodeBsdfPrincipled input 'Specular': 2.83-3.6; since 4.0 the input is called 'Specular IOR Level'
 ```
+
+### AI assistants
+
+AI assistants learned Blender's API from years of old scripts and like to write calls that are gone, such as
+`scene.node_tree`. `bpy-compat --mcp` is an [MCP](https://modelcontextprotocol.io) server that tells them which line is
+wrong and what to use instead, before the script runs. It works offline, without Blender, next to any Blender MCP server.
+
+After installing bpy-compat, in Claude Code:
+
+```bash
+claude mcp add bpy-compat -- bpy-compat --mcp
+```
+
+In other programs, add it to the list of MCP servers:
+
+```json
+{"mcpServers": {"bpy-compat": {"command": "bpy-compat", "args": ["--mcp"]}}}
+```
+
+The assistant gets two tools: `check_blender_code` checks a script for one Blender version or a range, and
+`look_up_blender_name` shows where a name exists. Both only read text and never run code.
 
 ### GitHub Actions
 

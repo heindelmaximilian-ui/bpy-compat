@@ -27,9 +27,12 @@ a { color: var(--accent); }
 #drop.over { border-color: var(--accent); }
 #drop span { display: block; color: var(--muted); }
 #drop input { max-width: 100%; margin-top: 1rem; }
+#paste { margin-top: 1rem; }
+#paste label { display: block; }
+#code { display: block; box-sizing: border-box; width: 100%; margin: .4rem 0 .75rem; font-family: ui-monospace, monospace; resize: vertical; }
 .row { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; margin-top: .75rem; }
 #name { flex: 1 1 14rem; font-family: ui-monospace, monospace; }
-input:not([type]), select, button {
+input:not([type]), select, button, textarea {
   min-height: 2.5rem; padding: .4rem .7rem; font: inherit; color: var(--text);
   background: var(--back); border: 1px solid var(--line); border-radius: .35rem;
 }

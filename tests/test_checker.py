@@ -13,10 +13,10 @@ from bpy_compat.cli import main
 API = Api.load()
 
 
-def symbols(code, minimum=(3, 6), maximum=(5, 2), **files):
+def symbols(code, minimum=(3, 6), maximum=(5, 2), unsure=False, **files):
     sources = {"addon.py": textwrap.dedent(code)}
     sources.update({name + ".py": textwrap.dedent(text) for name, text in files.items()})
-    issues, errors = check_sources(API, sources, API.select(minimum, maximum))
+    issues, errors = check_sources(API, sources, API.select(minimum, maximum), unsure)
     assert not errors, errors
     return [issue.symbol for issue in issues]
 
@@ -32,6 +32,23 @@ class Detects(unittest.TestCase):
                 self.layout.label(text="", icon="CHECKMARK")
                 self.layout.label(text="", icon="NOPE" if context.object else "ERROR")
             """, "icon 'GAME'", "icon 'NOPE'")
+
+    def test_enum_values_in_lower_case(self):
+        self.check("""
+            import bpy
+            bpy.context.scene.render.engine = 'cycles'
+            bpy.ops.object.mode_set(mode='sculpt_curves')
+            """, "RenderSettings.engine = 'cycles'", "bpy.ops.object.mode_set(mode) = 'sculpt_curves'")
+
+    def test_names_that_never_existed(self):
+        code = """
+            import bpy
+            bpy.types.Scene.mine = bpy.props.IntProperty()
+            scene = bpy.context.scene
+            scene.mine = scene.make_it_nice
+            """
+        self.check(code)
+        self.check(code, "Scene.make_it_nice", unsure=True)
 
     def test_both_branches_of_a_choice(self):
         self.check("""

@@ -17,6 +17,7 @@ from . import __version__
 from .api import Api
 from .checker import check_sources
 from .lookup import LIMIT, lookup, similar
+from .mcp import serve
 
 SKIP_DIRS = {"__pycache__", "node_modules", "venv", "env", "site-packages", "build", "dist"}
 SIDE_FOLDER = re.compile(r"example|test|docs?$|archive", re.I)
@@ -188,7 +189,6 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):          # file names may not fit the console's encoding
             stream.reconfigure(errors="backslashreplace")
-    gc.disable()        # syntax trees live until the end anyway; saves a third of the time
     parser = argparse.ArgumentParser(
         prog="bpy-compat",
         description="Check which Blender versions an add-on really works with, without running Blender.")
@@ -202,8 +202,12 @@ def main(argv=None):
     parser.add_argument("--format", choices=("text", "json", "github"), default="text")
     parser.add_argument("--exit-zero", action="store_true", help="exit with 0 even when problems were found")
     parser.add_argument("--lookup", metavar="NAME", help="show in which versions a name exists, such as Scene.node_tree")
+    parser.add_argument("--mcp", action="store_true", help="run as an MCP server, for AI assistants")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
+    if args.mcp:
+        return serve()
+    gc.disable()        # syntax trees live until the end anyway; saves a third of the time
     if args.lookup is not None:
         return print_lookup(args.lookup)
 

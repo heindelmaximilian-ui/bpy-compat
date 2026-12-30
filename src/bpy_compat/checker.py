@@ -12,6 +12,7 @@ from collections import namedtuple
 from .flow import Flow
 from .guards import File, Guards, dotted, last_name
 from .hints import ENUM_HINTS, HINTS, REMOVED_IN_2_80, SOCKET_HINTS
+from .lookup import similar
 
 Issue = namedtuple("Issue", "path line col symbol message missing hint")
 # Values the checker can follow.
@@ -203,6 +204,10 @@ UNMISTAKABLE = {name: owner for owner, names in {
     "SequenceEditor": "sequences_all",
 }.items() for name in names.split()}
 NODE_TYPE = re.compile(r"(Shader|Geometry|Compositor|Texture|Function)Node[A-Z]\w+")
+# Add-ons subclass these and give them attributes of their own.
+OPEN_TYPES = {"PropertyGroup", "OperatorProperties", "AddonPreferences", "Operator", "Panel", "Menu", "Header", "UIList",
+              "Node", "NodeSocket", "NodeTree", "RenderEngine", "Gizmo", "GizmoGroup", "KeyingSetInfo", "bpy_struct"}
+ENGINES = {"CYCLES", "BLENDER_EEVEE", "BLENDER_EEVEE_NEXT", "BLENDER_WORKBENCH"}
 NOT_SHOWN = "Blender leaves it out of the panel without an error"
 
 
@@ -331,6 +336,18 @@ class Checker(ast.NodeVisitor):
         name = symbol.rpartition(".")[2]
         if symbol in REMOVED_IN_2_80 and name not in self.tolerated and name not in self.project.custom:
             self.report_everywhere(node, symbol, "was removed in Blender 2.80", REMOVED_IN_2_80[symbol])
+
+    def report_unknown(self, node, symbols):
+        """A name that was never seen: made up, or added by an add-on. Only a likely problem.
+
+        `symbols`: one per type the object can have. The one that resembles a real name is reported.
+        """
+        name = symbols[0].rpartition(".")[2]
+        if self.project.unsure and not name.startswith("_") and name not in self.tolerated \
+                and name not in self.project.custom and name not in self.project.foreign[0]:
+            symbol, close = next(((s, c) for s in symbols for c in [similar(self.api, s)] if c), (symbols[0], []))
+            self.report_everywhere(node, symbol, "is not known in any Blender version, unless an add-on provides it",
+                                   f"similar: {', '.join(close)}" if close else None)
 
     def constants(self, node):
         """The constants an expression can be. In `"A" if new else "B"`, self.live fits each of them."""
@@ -638,6 +655,9 @@ class Checker(ast.NodeVisitor):
         entry = self.api.symbols.get(name)
         if entry is None:
             self.report_removed_in_2_80(node, name)
+            if module.startswith("bpy.ops.") and module in self.api.symbols \
+                    and name[len("bpy.ops."):] not in self.project.registered:
+                self.report_unknown(node, [name])
         if entry is None or module.startswith("bpy.ops.") and name[len("bpy.ops."):] in self.project.registered:
             return None
         if module == "bpy.ops":
@@ -680,7 +700,11 @@ class Checker(ast.NodeVisitor):
         if not entries:
             if len(types) == 1 and not available:
                 self.report_removed_in_2_80(node, f"{next(iter(types))}.{attr}")
-            return self.collection_method(types, attr)
+            result = self.collection_method(types, attr)
+            if result is None and not available and types and all(
+                    name in self.api.types and name not in OPEN_TYPES for name in types):
+                self.report_unknown(node, [f"{name}.{attr}" for name in types])
+            return result
         if attr not in self.tolerated and attr not in self.project.custom:
             # Versions in which the owner itself is unknown are reported elsewhere.
             self.report(node, f"{owner}.{attr}", available, elsewhere=self.api.all & ~known)
@@ -1085,6 +1109,7 @@ class Checker(ast.NodeVisitor):
         if not values or symbol == "RenderSettings.engine":
             return
         for item in node.elts if isinstance(node, ast.Set) else self.constants(node):
+            self.check_case(item, symbol, values, exists)
             if isinstance(item, ast.Constant) and item.value in values:
                 name = f"{symbol} = '{item.value}'" if "(" not in symbol else f"{symbol[:-1]}='{item.value}')"
                 self.report(item, name, values[item.value] & exists, hint=ENUM_HINTS.get((symbol, item.value)),
@@ -1401,7 +1426,15 @@ class Checker(ast.NodeVisitor):
             for m, entry in self.api.member(name, target.attr):
                 self.check_enum(value, f"{name}.{target.attr}", entry.get("e"), m & mask)
 
+    def check_case(self, node, symbol, values, exists):
+        """'cycles' instead of 'CYCLES'."""
+        value = getattr(node, "value", None)
+        if isinstance(value, str) and value not in values and value.upper() in values:
+            self.report_everywhere(node, f"{symbol} = '{value}'", "does not exist in any Blender version",
+                                   f"use '{value.upper()}'", exists)
+
     def check_engine(self, node):
+        self.check_case(node, "RenderSettings.engine", ENGINES, self.api.all)
         next_versions = self.api.select(minimum=(4, 2), maximum=(4, 5))
         if node.value == "BLENDER_EEVEE_NEXT":
             self.report(node, "render engine 'BLENDER_EEVEE_NEXT'", next_versions, hint="since 5.0 use 'BLENDER_EEVEE'")

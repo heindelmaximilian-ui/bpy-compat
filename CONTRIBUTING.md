@@ -37,6 +37,7 @@ How the code is organised:
 | `checker.py` | walks through the add-on, follows types and reports |
 | `guards.py` | works out for which versions a condition is true |
 | `flow.py` | what the add-on's own functions receive and return |
+| `mcp.py` | server for AI assistants |
 | `cli.py`, `lookup.py` | command line; `web/` is the page that runs them in the browser |
 
 ## Adding a Blender release
