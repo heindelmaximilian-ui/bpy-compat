@@ -7,9 +7,11 @@ is corrected when the running Blender disagrees with the index and agrees with
 the release before it. Other differences are documentation quirks (for example
 context members that only exist in some editors) and are only counted.
 """
+import contextlib
 import gzip
 import importlib
 import json
+import operator
 import sys
 
 import bpy
@@ -21,10 +23,8 @@ def real_type(name):
 
 
 def exists(module, attr):
-    try:
+    with contextlib.suppress(ImportError):
         importlib.import_module(module)
-    except ImportError:
-        pass
     owner = None
     for i, part in enumerate(module.split(".")):
         owner = sys.modules.get(part) if i == 0 else getattr(owner, part, None)
@@ -39,7 +39,7 @@ def facts(data):
             if symbol.count(".") != 3:
                 continue
             try:
-                properties = eval(symbol, {"bpy": bpy}).get_rna_type().properties.keys()
+                properties = operator.attrgetter(symbol[len("bpy."):])(bpy).get_rna_type().properties.keys()
             except (KeyError, AttributeError):
                 properties = None
             yield ["symbols", symbol, "m"], entry["m"], properties is not None
