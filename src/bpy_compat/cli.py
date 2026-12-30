@@ -10,6 +10,7 @@ import re
 import sys
 import tempfile
 import tokenize
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -205,6 +206,7 @@ def main(argv=None):
     parser.add_argument("--mcp", action="store_true", help="run as an MCP server, for AI assistants")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
+    warnings.simplefilter("ignore", SyntaxWarning)      # the style of the checked code is not our business
     if args.mcp:
         return serve()
     gc.disable()        # syntax trees live until the end anyway; saves a third of the time

@@ -55,4 +55,4 @@ fail_under = 88
 show_missing = true
 
 [tool.flit.sdist]
-include = ["tests/", "tools/", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs/"]
+include = ["server.json", "tests/", "tools/", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs/"]

@@ -1,7 +1,9 @@
 import io
 import json
 import unittest
+from pathlib import Path
 
+from bpy_compat import __version__
 from bpy_compat.api import Api
 from bpy_compat.mcp import LEGACY, MODERN, respond, serve
 
@@ -84,6 +86,14 @@ class Tools(unittest.TestCase):
     def test_look_up(self):
         self.assertIn("compositing_node_group", call("look_up_blender_name", name="Scene.node_tree")[1])
         self.assertIn("Similar", call("look_up_blender_name", name="Mesh.set_sharpness_by_angle")[1])
+
+
+class Registry(unittest.TestCase):
+    def test_entry_matches_the_package(self):
+        root = Path(__file__).parents[1]
+        entry = json.loads((root / "server.json").read_text(encoding="utf-8"))
+        self.assertEqual({entry["version"], entry["packages"][0]["version"]}, {__version__})
+        self.assertIn(f"<!-- mcp-name: {entry['name']} -->", (root / "README.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

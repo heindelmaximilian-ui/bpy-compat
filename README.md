@@ -1,5 +1,7 @@
 # bpy-compat
 
+<!-- mcp-name: io.github.heindelmaximilian-ui/bpy-compat -->
+
 [![test](https://github.com/heindelmaximilian-ui/bpy-compat/actions/workflows/test.yml/badge.svg)](https://github.com/heindelmaximilian-ui/bpy-compat/actions/workflows/test.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/heindelmaximilian-ui/bpy-compat/badge)](https://scorecard.dev/viewer/?uri=github.com/heindelmaximilian-ui/bpy-compat)
 
@@ -32,7 +34,7 @@ Did an AI write the script? [Paste it there](https://heindelmaximilian-ui.github
 Python 3.9 or newer, no dependencies:
 
 ```bash
-pip install git+https://github.com/heindelmaximilian-ui/bpy-compat
+pip install bpy-compat
 bpy-compat path/to/addon        # a folder, a Python file or the ZIP you are about to publish
 ```
 

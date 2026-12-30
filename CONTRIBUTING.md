@@ -69,7 +69,7 @@ names Blender still accepts.
 
 ## Releasing
 
-1. Set the version in `src/bpy_compat/__init__.py` and describe the changes in `CHANGELOG.md`.
+1. Set the version in `src/bpy_compat/__init__.py` and `server.json`, and describe the changes in `CHANGELOG.md`.
 2. Publish a GitHub release with the tag `vX.Y.Z`. The workflow builds the package and sends it to PyPI.
 
 To try the web page: `pip wheel --no-deps -w web . && mv web/*.whl web/bpy_compat.whl`, then

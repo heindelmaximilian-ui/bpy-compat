@@ -110,6 +110,12 @@ class CommandLine(unittest.TestCase):
         self.assertEqual((done.returncode, done.stderr), (1, ""))
         self.assertIn("\\u0434", done.stdout)
 
+    def test_no_python_warnings_about_the_checked_code(self):
+        self.write("a.py", 'import re\nre.compile("\\*")\n')
+        done = subprocess.run([sys.executable, "-m", "bpy_compat", str(self.folder)], capture_output=True, text=True,
+                              env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
     def test_github_format(self):
         path = self.write("a.py", "import bgl\n")
         summary = self.folder / "summary.md"
