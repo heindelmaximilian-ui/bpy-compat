@@ -3,14 +3,14 @@
   "name": "io.github.heindelmaximilian-ui/bpy-compat",
   "title": "bpy-compat",
   "description": "Finds Blender Python API calls that do not exist in your Blender version, without running Blender",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://heindelmaximilian-ui.github.io/bpy-compat/",
   "repository": {"url": "https://github.com/heindelmaximilian-ui/bpy-compat", "source": "github"},
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "bpy-compat",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "transport": {"type": "stdio"},
       "packageArguments": [{"type": "named", "name": "--mcp"}]
     }

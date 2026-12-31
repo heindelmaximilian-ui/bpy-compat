@@ -1,6 +1,9 @@
 """Replacements for the API changes add-on authors run into most often."""
 
+from .external import HINTS as EXTERNAL_HINTS
+
 HINTS = {
+    **EXTERNAL_HINTS,
     "bgl": "use the gpu module",
     "bpy.ops.export_mesh.stl": "use bpy.ops.wm.stl_export (4.1+)",
     "bpy.ops.import_mesh.stl": "use bpy.ops.wm.stl_import (4.1+)",

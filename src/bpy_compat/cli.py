@@ -12,11 +12,12 @@ import tempfile
 import tokenize
 import warnings
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from . import __version__
 from .api import Api
-from .checker import check_sources
+from .checker import Issue, check_sources, grouped
+from .external import check_compiled, is_compiled
 from .lookup import LIMIT, lookup, similar
 from .mcp import serve
 
@@ -35,7 +36,7 @@ def version(text):
     return tuple(map(int, text.split(".")))
 
 
-def find_files(paths, suffix=".py"):
+def find_files(paths, fits=lambda name: name.endswith(".py")):
     for path in map(Path, paths):
         if path.is_file():
             yield path
@@ -43,18 +44,19 @@ def find_files(paths, suffix=".py"):
         for root, dirs, files in os.walk(path):
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
             for name in sorted(files):
-                if name.endswith(suffix):
+                if fits(name):
                     yield Path(root, name)
 
 
 def unpack(archive, folder):
-    """Extract the parts of an add-on ZIP that matter. Nothing in it is ever run."""
+    """Extract the parts of an add-on ZIP that matter and name its compiled modules. Nothing in it is ever run."""
     with zipfile.ZipFile(archive) as file:
         members = [m for m in file.infolist() if m.filename.endswith((".py", "blender_manifest.toml"))]
         if sum(m.file_size for m in members) > MAX_UNPACKED:
             raise zipfile.BadZipFile("contains more than 200 MB of Python files")
         for member in members:
             file.extract(member, folder)       # keeps every path inside the folder
+        return [m.filename for m in file.infolist() if is_compiled(PurePath(m.filename).name)]
 
 
 def read(path):
@@ -99,7 +101,7 @@ def declared_range(paths, sources):
             found = manifest_range(parent / "blender_manifest.toml")
             if found:
                 return found
-    candidates = list(find_files(folders, "blender_manifest.toml"))
+    candidates = list(find_files(folders, "blender_manifest.toml".__eq__))
     candidates += [Path(path) for path, source in sources.items() if "bl_info" in source]
     candidates = [p for p in candidates if not any(SIDE_FOLDER.search(part) for f in folders
                                                    if f in p.parents for part in p.relative_to(f).parts[:-1])]
@@ -161,8 +163,10 @@ def write_summary(file, api, issues, target, headline):
             lines.append(f"| {name} | " + (f"{count} problem{'s' * (count != 1)} |" if count else "ok |"))
     if issues:
         lines += ["", "```text"]
-        lines += [f"{i.path}:{i.line}: {i.message}".replace("`", "'") for i in issues[:SUMMARY_LIMIT]]
-        lines += [f"... and {len(issues) - SUMMARY_LIMIT} more"] * (len(issues) > SUMMARY_LIMIT) + ["```"]
+        found = [line.replace("`", "'") for issue, others in grouped(issues)
+                 for line in (f"{issue.path}:{issue.line}: {issue.message}", *also_at(others, issue))]
+        lines += found[:SUMMARY_LIMIT]
+        lines += [f"... and {len(found) - SUMMARY_LIMIT} more lines"] * (len(found) > SUMMARY_LIMIT) + ["```"]
     with open(file, "a", encoding="utf-8") as out:
         out.write("\n".join(lines) + "\n")
 
@@ -218,22 +222,32 @@ def main(argv=None):
         print(f"bpy-compat: no such file or folder: {', '.join(missing)}", file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory(prefix="bpy-compat-") as folder:
+        compiled = []
         unpacked = {}               # temporary folder -> ZIP file it came from
         for index, path in enumerate(args.paths):
             if path.lower().endswith(".zip") and Path(path).is_file():
                 target = Path(folder, str(index))
                 target.mkdir()
                 try:
-                    unpack(path, target)
+                    compiled += [f"{target.as_posix()}/{name}" for name in unpack(path, target)]
                 except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:
                     print(f"bpy-compat: cannot read {path}: {error}", file=sys.stderr)
                     return 2
                 args.paths[index] = str(target)
                 unpacked[target.as_posix()] = Path(path).as_posix()
-        return check(args, unpacked)
+        return check(args, unpacked, compiled)
 
 
-def check(args, unpacked):
+def also_at(others, first):
+    """Where else a problem occurs, one line per file."""
+    lines = {}
+    for issue in others:
+        lines.setdefault(issue.path, []).append(str(issue.line))
+    return [f"    also in {'' if path == first.path else path + ', '}line{'s' * (len(found) > 1)} {', '.join(found)}"
+            for path, found in lines.items()]
+
+
+def check(args, unpacked, compiled):
     def shown(path):
         for folder, archive in unpacked.items():
             if path.startswith(folder + "/"):
@@ -262,12 +276,15 @@ def check(args, unpacked):
               f"(known: {api.names[0]}-{api.names[-1]})", file=sys.stderr)
         return 2
 
-    targets = dict.fromkeys(sources, target)
+    compiled += [path.as_posix() for path in find_files(args.paths, is_compiled) if is_compiled(path.name)]
+    targets = dict.fromkeys([*sources, *compiled], target)
     if not args.min and not args.max:
-        for path, (low, high) in ranges_per_file(args.paths, sources).items():
+        for path, (low, high) in ranges_per_file(args.paths, {**sources, **dict.fromkeys(compiled, "")}).items():
             targets[path] = api.select(low or minimum, None, high) or target
         target = functools.reduce(operator.or_, targets.values(), 0) or target
     issues, errors = check_sources(api, sources, targets, args.unsure)
+    issues += [Issue(path, 1, 1, module, message, missing, "add a build for that Python version")
+               for path, module, missing, message in check_compiled(api, {path: targets[path] for path in compiled})]
     issues = [issue._replace(path=shown(issue.path)) for issue in issues]
     failed = [(shown(path), error) for path, error in failed + errors]
     if args.format == "json":
@@ -280,13 +297,15 @@ def check(args, unpacked):
             "errors": [{"path": p, "message": str(e)} for p, e in failed],
         }, indent=2))
     else:
-        for issue in issues:
+        groups = grouped(issues)
+        for issue, others in groups:
             text = issue.message + (f"; {issue.hint}" if issue.hint else "")
             if args.format == "github":
-                print(f"::error file={escape(issue.path)},line={issue.line},col={issue.col},"
-                      f"title=bpy-compat::{escape(text)}")
+                for place in (issue, *others):          # an annotation belongs to one line
+                    print(f"::error file={escape(place.path)},line={place.line},col={place.col},"
+                          f"title=bpy-compat::{escape(text)}")
             else:
-                print(f"{issue.path}:{issue.line}:{issue.col}: {text}")
+                print(f"{issue.path}:{issue.line}:{issue.col}: {text}", *also_at(others, issue), sep="\n")
         for path, error in failed:
             print(f"bpy-compat: cannot read {path}: {error}", file=sys.stderr)
         if any(isinstance(error, SyntaxError) for _, error in failed):
@@ -296,6 +315,7 @@ def check(args, unpacked):
             print_matrix(api, issues, target)
         source = f" (minimum from {origin})" if origin else " (no minimum declared; choose one with --min)"
         summary = f"{len(issues)} problem{'s' * (len(issues) != 1)}" if issues else "No problems"
+        summary += f" ({len(groups)} different)" if len(groups) < len(issues) else ""
         summary += f" in {len(sources)} file{'s' * (len(sources) != 1)} for Blender {api.label(target)}{source}"
         print(summary)
         if args.format == "github" and os.environ.get("GITHUB_STEP_SUMMARY"):

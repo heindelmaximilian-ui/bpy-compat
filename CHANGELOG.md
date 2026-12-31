@@ -3,6 +3,14 @@
 Notable changes per release. Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version
 may report more or fewer problems in the same code.
 
+## 0.2.0
+
+- Finds what breaks with the Python and NumPy that Blender ships: removed modules such as `imp` and `distutils`, removed names
+  such as `np.float`, `np.NaN` and `collections.Mapping`, and compiled modules built for another Python version
+- Finds `loop[uv_layer].select` and `select_edge`, which Blender 5.0 removed from BMesh
+- Understands checks of `sys.version_info` and `np.__version__`
+- Reports the same problem in several places once, followed by the other lines; JSON and GitHub output still list every place
+
 ## 0.1.0
 
 First release.

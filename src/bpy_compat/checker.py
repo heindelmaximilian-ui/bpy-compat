@@ -8,7 +8,9 @@ import ast
 import copy
 import re
 from collections import namedtuple
+from pathlib import PurePath
 
+from .external import MODULES, REMOVED_MODULES
 from .flow import Flow
 from .guards import File, Guards, dotted, last_name
 from .hints import ENUM_HINTS, HINTS, REMOVED_IN_2_80, SOCKET_HINTS
@@ -27,12 +29,22 @@ Asked = namedtuple("Asked", "name answer")     # kept as "x.?" after x = getattr
 # Kept as "x.=" after assignments of simple values to x: ((key of the value, versions in which x has it), ...).
 Choices = namedtuple("Choices", "values")
 
+
+
+def grouped(issues):
+    """[(first issue, [the others])] for issues that say the same."""
+    groups = {}
+    for issue in issues:
+        groups.setdefault((issue.symbol, issue.message, issue.hint), []).append(issue)
+    return [(same[0], same[1:]) for same in groups.values()]
+
+
 TOO_DEEP = "the code is nested too deeply"
 ROUNDS = 3      # what a function receives can depend on what the round before found out
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 GUARD_ERRORS = {"AttributeError", "ImportError", "ModuleNotFoundError", "TypeError", "KeyError",
                 "RuntimeError", "Exception", "BaseException"}
-RELEVANT = re.compile(r"\b(bpy|bgl|blf|gpu|bmesh|mathutils|context|imbuf|aud|idprop)\b")
+RELEVANT = re.compile(rf"\b(bpy|bgl|blf|gpu|bmesh|mathutils|context|imbuf|aud|idprop|{'|'.join(sorted(MODULES))})\b")
 IGNORE = re.compile(r"#\s*bpy-compat:\s*ignore\b")
 DRAW_BASES = re.compile(r"(Panel|Menu|Header|Operator|UIList|AddonPreferences)$")
 ELEMENT_METHODS = {"get", "pop", "__getitem__"}
@@ -206,7 +218,8 @@ UNMISTAKABLE = {name: owner for owner, names in {
 NODE_TYPE = re.compile(r"(Shader|Geometry|Compositor|Texture|Function)Node[A-Z]\w+")
 # Add-ons subclass these and give them attributes of their own.
 OPEN_TYPES = {"PropertyGroup", "OperatorProperties", "AddonPreferences", "Operator", "Panel", "Menu", "Header", "UIList",
-              "Node", "NodeSocket", "NodeTree", "RenderEngine", "Gizmo", "GizmoGroup", "KeyingSetInfo", "bpy_struct"}
+              "Node", "NodeSocket", "NodeTree", "RenderEngine", "Gizmo", "GizmoGroup", "KeyingSetInfo", "bpy_struct",
+              "BMLayerCollectionUV", "BMLayerItemUV", "BMLoopUV"}
 ENGINES = {"CYCLES", "BLENDER_EEVEE", "BLENDER_EEVEE_NEXT", "BLENDER_WORKBENCH"}
 NOT_SHOWN = "Blender leaves it out of the panel without an error"
 
@@ -585,6 +598,8 @@ class Checker(ast.NodeVisitor):
         if owner is None and node is not called:
             self.project.flow.used_as_value(node.attr, self.live)
         result = self.attribute(node, owner, node.attr)
+        if owner is None and node.attr == "uv" and getattr(node.value, "attr", "") == "layers":
+            result = self.typed("BMLayerCollectionUV")          # bm.loops.layers.uv
         if owner is None and path not in self.env and (self.project.unsure or node.attr in UNMISTAKABLE):
             self.guess(node)
         return self.env.get(path, result)
@@ -742,7 +757,9 @@ class Checker(ast.NodeVisitor):
 
     def value_Subscript(self, node):
         owner = self.value(node.value)
-        self.value(node.slice) if isinstance(node.slice, ast.expr) else self.generic_visit(node.slice)
+        index = self.value(node.slice) if isinstance(node.slice, ast.expr) else self.generic_visit(node.slice)
+        if owner is None and isinstance(index, Typed) and "BMLayerItemUV" in index.types:
+            return self.typed("BMLoopUV")
         if isinstance(node.slice, ast.Slice):
             items = self.element(owner)
             return Typed({"*" + k: m for k, m in items.types.items()}) if items else None
@@ -1302,11 +1319,23 @@ class Checker(ast.NodeVisitor):
         self.block(node.orelse)
         self.block(node.finalbody)
 
+    def from_outside(self, node, name):
+        """Whether an imported module is the add-on's own, or one that Python removed, which is reported."""
+        top = name.split(".")[0]
+        if top not in MODULES:
+            return False
+        own = top in self.project.modules or PurePath(self.path).name == "setup.py"        # never runs in Blender
+        if top in REMOVED_MODULES and not own:
+            self.report(node, top, self.api.symbols[top]["m"])
+        return own or top in REMOVED_MODULES
+
     def visit_Import(self, node):
         for alias in node.names:
             name = alias.name
             self.project.flow.reach(name.split(".")[-1], self.live)
-            if name.split(".")[0] in ("bpy",) or name in self.api.symbols:
+            if self.from_outside(node, name):
+                self.env.pop(alias.asname or name.split(".")[0], None)
+            elif name.split(".")[0] in ("bpy",) or name in self.api.symbols:
                 entry = self.api.symbols.get(name)
                 if entry:
                     self.report(node, name, entry["m"])
@@ -1322,7 +1351,8 @@ class Checker(ast.NodeVisitor):
                 self.env.setdefault("bpy", Module("bpy"))        # shared imports of the add-on
             for name in (node.module or "").split(".")[-1], alias.name:
                 self.project.flow.reach(name, self.live)
-            if node.level or not node.module or node.module not in self.api.symbols:
+            if node.level or not node.module or self.from_outside(node, node.module) \
+                    or node.module not in self.api.symbols:
                 continue
             entry = self.api.symbols[node.module]
             self.report(node, node.module, entry["m"])

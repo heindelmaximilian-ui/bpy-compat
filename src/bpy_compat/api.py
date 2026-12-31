@@ -7,6 +7,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from . import external
+
 INDEX = Path(__file__).with_name("api_index.json.gz")
 
 
@@ -14,13 +16,13 @@ class Api:
     def __init__(self, data):
         self.versions = [tuple(map(int, v.split("."))) for v in data["versions"]]
         self.names = data["versions"]
-        self.symbols = data["symbols"]
-        self.types = data["types"]
         self.icons = data["icons"]          # only those missing somewhere
         self.known_icons = frozenset(data["known_icons"])       # all that ever existed
         self.sockets = data["sockets"]      # likewise
         self.nodes = data["nodes"]          # what nodes.new() accepts
         self.all = (1 << len(self.names)) - 1
+        self.symbols = {**data["symbols"], **external.symbols(self)}
+        self.types = {**data["types"], **external.types(self)}
         self._subclasses = {}
         for name, entry in self.types.items():
             for base in entry["b"]:

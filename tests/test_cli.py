@@ -116,6 +116,37 @@ class CommandLine(unittest.TestCase):
                               env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
         self.assertEqual((done.returncode, done.stderr), (0, ""))
 
+    def test_same_problem_in_many_places(self):
+        self.write("a.py", "import bgl\nimport bpy\nimport bgl\nimport bgl\n")
+        self.write("b.py", "import bgl\n")
+        out = run(self.folder)[1].splitlines()
+        self.assertEqual(len(out), 4)
+        self.assertIn("a.py:1:1: bgl", out[0])
+        self.assertEqual(out[1], "    also in lines 3, 4")
+        self.assertEqual(out[2], f"    also in {(self.folder / 'b.py').as_posix()}, line 1")
+        self.assertTrue(out[3].startswith("4 problems (1 different) in 2 files"), out[3])
+        self.assertEqual(len(json.loads(run(self.folder, "--format", "json")[1])["issues"]), 4)
+
+    def test_compiled_modules(self):
+        self.write("addon/blender_manifest.toml", MANIFEST)
+        self.write("addon/__init__.py", "import bpy\n")
+        self.write("addon/fast.cp311-win_amd64.pyd", "")
+        self.write("addon/both.cpython-37m-darwin.so", "")
+        self.write("addon/both.cpython-311-x86_64-linux-gnu.so", "")
+        self.write("addon/lib/both.cpython-313-x86_64-linux-gnu.so", "")
+        self.write("addon/wheels/old-1.0-cp311-cp311-win_amd64.whl", "")
+        self.write("addon/wheels/stable-1.0-cp37-abi3-win_amd64.whl", "")
+        self.write("addon/wheels/pure-1.0-py3-none-any.whl", "")
+        expected = [("fast", ["5.1", "5.2", "5.3"]), ("old", ["5.1", "5.2", "5.3"])]
+        archive = self.folder / "addon.zip"
+        with zipfile.ZipFile(archive, "w") as file:
+            for path in (self.folder / "addon").rglob("*.*"):
+                file.write(path, path.relative_to(self.folder))
+        for path in self.folder / "addon", archive:
+            issues = json.loads(run(path, "--format", "json")[1])["issues"]
+            self.assertEqual([(i["symbol"], i["missing_in"]) for i in issues], expected)
+            self.assertTrue(issues[0]["path"].startswith(path.as_posix() + "/"))
+
     def test_github_format(self):
         path = self.write("a.py", "import bgl\n")
         summary = self.folder / "summary.md"

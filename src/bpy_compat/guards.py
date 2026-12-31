@@ -9,6 +9,8 @@ import ast
 import operator
 import re
 
+from .external import NUMPY, PYTHON, shipped
+
 # Patch releases to try: enough to notice that a check depends on the patch level.
 PATCHES = (0, 1, 99)
 MAX_STEPS = 2000
@@ -129,6 +131,13 @@ class Interpreter:
         if path.endswith("app.version_string"):
             self.used_version = True
             return "{}.{}.{}".format(*self.version)
+        if path in ("sys.version_info", "sys.version_info.major", "sys.version_info.minor"):
+            self.used_version = True
+            python = shipped(PYTHON, self.version)
+            return {"major": python[0], "minor": python[1]}.get(node.attr, (*python, 0))
+        if path in ("np.__version__", "numpy.__version__"):
+            self.used_version = True
+            return "{}.{}.0".format(*shipped(NUMPY, self.version))
         file, function = self.definitions.find("functions", node.attr, self.file)
         if function is not None and any(last_name(d) in PROPERTIES for d in function.decorator_list):
             previous, self.file = self.file, file
@@ -414,7 +423,8 @@ class Definitions:
                     word = last_name(item)
                     if word:
                         users.setdefault(word, set()).add(name)
-        queue = ["version", "version_string", "hasattr", "bl_rna", *{n for file in files for n in file.version_names}]
+        queue = ["version", "version_string", "version_info", "__version__", "hasattr", "bl_rna",
+                 *{n for file in files for n in file.version_names}]
         relevant = set(queue)
         while queue:
             for name in users.get(queue.pop(), ()):

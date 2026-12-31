@@ -35,6 +35,7 @@ How the code is organised:
 | --- | --- |
 | `api.py` | answers what exists in which version, from `api_index.json.gz` |
 | `checker.py` | walks through the add-on, follows types and reports |
+| `external.py` | knows the Python and NumPy in each Blender version and what they removed |
 | `guards.py` | works out for which versions a condition is true |
 | `flow.py` | what the add-on's own functions receive and return |
 | `mcp.py` | server for AI assistants |

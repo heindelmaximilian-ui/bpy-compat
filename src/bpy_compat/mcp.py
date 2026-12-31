@@ -9,7 +9,7 @@ import sys
 
 from . import __version__
 from .api import Api
-from .checker import check_sources
+from .checker import check_sources, grouped
 from .lookup import LIMIT, lookup, similar
 
 MODERN = "2026-07-28"
@@ -90,7 +90,8 @@ def check_code(arguments):
                 "so this is not a guarantee.")
 
     def lines(issues):
-        return [f"line {i.line}: {i.message}" + (f"; {i.hint}" if i.hint else "") for i in issues]
+        return [f"line {', '.join(str(i.line) for i in (first, *others))}: {first.message}"
+                + (f"; {first.hint}" if first.hint else "") for first, others in grouped(issues)]
     text = [f"{len(sure)} problem{'s' * (len(sure) != 1)} for Blender {versions}", *lines(sure)]
     if unsure:
         text += ["", "Less certain, verify these:", *lines(unsure)]

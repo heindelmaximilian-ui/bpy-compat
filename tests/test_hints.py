@@ -20,7 +20,8 @@ class Hints(unittest.TestCase):
 
         for old, hint in HINTS.items():
             gone = mask(re.sub(r"icon '(\w+)'", r"\1", old))
-            self.assertFalse(gone & newest, f"{old} still exists")
+            if old != "numpy.bool":         # came back with another meaning
+                self.assertFalse(gone & newest, f"{old} still exists")
             for match in NAME.finditer(hint):
                 new = match[1] or match[0]
                 self.assertTrue(mask(new) & newest, f"{new}, suggested for {old}")

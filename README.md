@@ -52,6 +52,9 @@ when neither exists. When a folder holds several add-ons, each is checked agains
 | `--mcp` | run as an MCP server, see [AI assistants](#ai-assistants) |
 | `--exit-zero` | do not fail when problems are found |
 
+The same problem in several places is reported once, followed by the other lines. `--format json` and `github` list every
+place.
+
 Exit codes: `0` no problems, `1` problems found, `2` something could not be checked.
 Files are parsed by the Python that runs bpy-compat, so use one at least as new as your add-on needs.
 
@@ -89,7 +92,7 @@ The assistant gets two tools: `check_blender_code` checks a script for one Blend
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: heindelmaximilian-ui/bpy-compat@v0.1.0
+- uses: heindelmaximilian-ui/bpy-compat@v0.2.0
   with:
     path: my_addon      # default: the whole repository
     # min: "4.2"        # default: from blender_manifest.toml or bl_info
@@ -102,7 +105,7 @@ Problems appear next to the changed lines and on the summary page of the run, an
 
 ```yaml
 - repo: https://github.com/heindelmaximilian-ui/bpy-compat
-  rev: v0.1.0
+  rev: v0.2.0
   hooks:
     - id: bpy-compat
 ```
@@ -130,6 +133,10 @@ Problems appear next to the changed lines and on the summary page of the run, an
   - `modifier["Socket_2"]` for inputs of a Geometry Nodes modifier (5.2)
   - `file_format = 'FFMPEG'` without `media_type = 'VIDEO'` (5.0)
   - `__init__` of an operator or panel that does not pass on its arguments (4.4)
+- code that breaks because Blender ships a newer Python or NumPy: `import imp` or `distutils` (5.1), `collections.Mapping`
+  (3.1), `np.float` (4.1), `np.NaN` (5.1)
+- compiled modules (`.pyd`, `.so` and wheels) built only for a Python that a Blender version does not have
+- `loop[uv_layer].select` of a BMesh (5.0)
 - leftovers from Blender 2.7, such as `obj.select = True` or `scene.objects.link(obj)`
 - names given as text: `layout.prop(scene.eevee, "use_bloom")`, `layout.operator("export_mesh.stl")`, menus,
   `keyframe_insert`, `getattr`. Blender silently leaves a missing button out of the panel, so this is easy to overlook

@@ -33,6 +33,53 @@ class Detects(unittest.TestCase):
                 self.layout.label(text="", icon="NOPE" if context.object else "ERROR")
             """, "icon 'GAME'", "icon 'NOPE'")
 
+    def test_python_modules_that_newer_blenders_lack(self):
+        code = "import imp\nfrom distutils.util import strtobool\nimport importlib\n"
+        self.check(code, "imp", "distutils")
+        self.check(code, maximum=(5, 0))
+        self.check("import cgi\n", cgi="")                       # the add-on's own module
+        self.check("", setup="from distutils.core import setup\n")
+        self.check("from . import cgi\nfrom .imp import x\n")
+        self.check("try:\n    import imp\nexcept ImportError:\n    imp = None\n")
+        self.check("""
+            import sys
+            if sys.version_info < (3, 12):
+                import imp
+            if sys.version_info[:2] >= (3, 11) and sys.version_info.minor > 11:
+                import imp
+            """, "imp")
+
+    def test_names_that_python_and_numpy_removed(self):
+        self.check("""
+            import collections
+            import numpy as np
+            from collections import Mapping, OrderedDict
+            a = np.zeros(3, dtype=np.float)
+            b = np.zeros(3, dtype=np.float64) * np.NaN + np.nan
+            if hasattr(np, "float_"):
+                c = np.float_(1)
+            isinstance(b, collections.Iterable)
+            """, "collections.Mapping", "numpy.float", "numpy.NaN", "collections.Iterable", minimum=(3, 0))
+        self.check("import numpy\nnumpy.bool(1)\n", minimum=(5, 1))
+
+    def test_uv_selection(self):
+        self.check("""
+            import bmesh
+            def run(mesh):
+                bm = bmesh.from_edit_mesh(mesh)
+                uv = bm.loops.layers.uv.verify()
+                other = bm.loops.layers.uv["UVMap"]
+                color = bm.loops.layers.color.active
+                for face in bm.faces:
+                    face.select = True
+                    for loop in face.loops:
+                        loop[uv].uv.x = 1
+                        loop[uv].select = True
+                        data = loop[other]
+                        data.select_edge = True
+                        loop[color].select = 1
+            """, "BMLoopUV.select", "BMLoopUV.select_edge")
+
     def test_enum_values_in_lower_case(self):
         self.check("""
             import bpy

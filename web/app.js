@@ -79,15 +79,20 @@ function show(name, result) {
   }
   $("issues").replaceChildren();
   for (const error of errors) add($("issues"), "p", `Could not read ${error.path}: ${error.message}`, "bad");
-  let path, list;
+  const files = new Map();        // path -> text of the problem -> its issues
   for (const issue of issues) {
-    if (issue.path !== path) {
-      path = issue.path;
-      add($("issues"), "h3", path);
-      list = add($("issues"), "ul", "");
+    if (!files.has(issue.path)) files.set(issue.path, new Map());
+    const same = files.get(issue.path), text = `${issue.message}\n${issue.hint}`;
+    same.set(text, [...(same.get(text) || []), issue]);
+  }
+  for (const [path, same] of files) {
+    add($("issues"), "h3", path);
+    const list = add($("issues"), "ul", "");
+    for (const found of same.values()) {
+      const lines = found.map(issue => issue.line).join(", ");
+      const item = add(list, "li", `Line${found.length > 1 ? "s" : ""} ${lines}: ${found[0].message}`);
+      if (found[0].hint) add(item, "span", found[0].hint);
     }
-    const item = add(list, "li", `Line ${issue.line}: ${issue.message}`);
-    if (issue.hint) add(item, "span", issue.hint);
   }
   $("result").hidden = false;
   $("result-title").focus();
